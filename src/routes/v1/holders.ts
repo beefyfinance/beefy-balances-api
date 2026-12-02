@@ -44,7 +44,9 @@ type ChainData = Static<typeof chainDataSchema>;
 const getHolderCount = async (): Promise<Array<HolderCount>> => {
   const res = (
     await Promise.all(
-      getAllSdks().map(sdk =>
+      (
+        await getAllSdks()
+      ).map(sdk =>
         paginate({
           fetchPage: ({ skip, first }) =>
             sdk.AllTokenHolders({
@@ -69,7 +71,9 @@ const getHolderCount = async (): Promise<Array<HolderCount>> => {
 const getLatestBalances = async (address: string): Promise<ChainData[]> => {
   const res = (
     await Promise.all(
-      getAllSdks().map(sdk =>
+      (
+        await getAllSdks()
+      ).map(sdk =>
         paginate({
           fetchPage: ({ skip: pageSkip, first: pageFirst }) =>
             sdk.AccountLatestBalance({

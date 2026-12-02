@@ -1,10 +1,11 @@
 import { type Static, Type } from '@sinclair/typebox';
 import { GraphQLClient } from 'graphql-request';
 import { isArray } from 'lodash';
-import { type ChainId, allChainIds, chainIdSchema } from '../config/chains';
+import { type ChainId, chainIdSchema } from '../config/chains';
 import { SUBGRAPH_TAG } from '../config/env';
 import { type Sdk, getSdk } from '../queries/codegen/sdk';
 import { withTimeout } from './async';
+import { getActiveChainIds } from './beefy-chains';
 import { GraphQueryError } from './error';
 import { createCachedFactoryByChainId } from './factory';
 import { getLoggerFor } from './log';
@@ -25,7 +26,9 @@ type EndpointSdk = {
   ) => Promise<Awaited<ReturnType<Sdk[key]>> & SdkContext>;
 };
 
-export const getAllSdks = () => allChainIds.flatMap(chain => getSdksForChain(chain));
+// sdks for every supported chain that is not eol on beefy
+export const getAllSdks = async (): Promise<EndpointSdk[]> =>
+  (await getActiveChainIds()).flatMap(chain => getSdksForChain(chain));
 
 export const getSdksForChain = createCachedFactoryByChainId((chain: ChainId): EndpointSdk[] => {
   const configs = [getSubgraphConfig(chain, SUBGRAPH_TAG)];
@@ -77,8 +80,8 @@ export async function executeOnAllSdks<T>(
   fn: (sdk: EndpointSdk) => Promise<T>,
   options: { timeout: number } = { timeout: 30000 }
 ): Promise<AllSdkRes<T>> {
-  const sdks = getAllSdks();
   try {
+    const sdks = await getAllSdks();
     const promises = sdks.map(sdk => withTimeout(fn(sdk), options.timeout));
     const settled = await withTimeout(Promise.allSettled(promises), options.timeout);
     return settled.reduce(
